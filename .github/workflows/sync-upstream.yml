@@ -28,7 +28,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add upstream https://gitlab.com/virt-viewer/virt-viewer.git
-          git fetch upstream --tags
+          git fetch upstream --no-tags \
+            '+refs/heads/*:refs/remotes/upstream/*' \
+            '+refs/tags/*:refs/upstream-tags/*' \
+            '^refs/tags/macos-v*'
 
           git merge --no-edit upstream/master
           git push origin HEAD:refs/heads/master
@@ -38,4 +41,4 @@ jobs:
               git push origin "refs/remotes/upstream/$branch:refs/heads/$branch"
             fi
           done < <(git for-each-ref --format='%(refname:strip=3)' refs/remotes/upstream/)
-          git push origin --tags
+          git push origin 'refs/upstream-tags/*:refs/tags/*'
