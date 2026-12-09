@@ -1,3 +1,4 @@
+#import <Cocoa/Cocoa.h>
 #include <limits.h>
 #include <mach-o/dyld.h>
 #include <stdio.h>
@@ -16,6 +17,34 @@ set_bundle_path(const char *name, const char *root, const char *suffix)
     }
 }
 
+static void
+start_viewer(const char *file)
+{
+    char *args[3] = { getenv("REMOTE_VIEWER_EXECUTABLE"), (char *)file, NULL };
+    execv(args[0], args);
+    perror("Unable to start Remote Viewer");
+    exit(1);
+}
+
+@interface LauncherDelegate : NSObject <NSApplicationDelegate>
+@end
+
+@implementation LauncherDelegate
+- (void)applicationDidFinishLaunching:(NSNotification *)notification
+{
+    (void)notification;
+    // Finder delivers a document as an Apple Event shortly after launch.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 750 * NSEC_PER_MSEC),
+                   dispatch_get_main_queue(), ^{ start_viewer(NULL); });
+}
+
+- (void)application:(NSApplication *)application openFiles:(NSArray<NSString *> *)files
+{
+    (void)application;
+    start_viewer([files.firstObject fileSystemRepresentation]);
+}
+@end
+
 int
 main(int argc, char **argv)
 {
@@ -24,7 +53,6 @@ main(int argc, char **argv)
     uint32_t size = sizeof(executable);
     char *slash;
 
-    (void)argc;
     if (_NSGetExecutablePath(executable, &size) != 0 ||
         realpath(executable, resolved) == NULL ||
         (slash = strrchr(resolved, '/')) == NULL) {
@@ -55,7 +83,17 @@ main(int argc, char **argv)
 
     set_bundle_path("REMOTE_VIEWER_EXECUTABLE", resolved, "RemoteViewer-bin");
     argv[0] = getenv("REMOTE_VIEWER_EXECUTABLE");
-    execv(argv[0], argv);
-    perror("Unable to start Remote Viewer");
-    return 1;
+    if (argc > 1 && strncmp(argv[1], "-psn_", 5) != 0) {
+        execv(argv[0], argv);
+        perror("Unable to start Remote Viewer");
+        return 1;
+    }
+
+    @autoreleasepool {
+        NSApplication *app = [NSApplication sharedApplication];
+        LauncherDelegate *delegate = [LauncherDelegate new];
+        app.delegate = delegate;
+        [app run];
+    }
+    return 0;
 }

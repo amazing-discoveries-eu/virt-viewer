@@ -11,6 +11,29 @@
   <key>CFBundleSignature</key><string>????</string>
   <key>CFBundleShortVersionString</key><string>0.0</string>
   <key>CFBundleVersion</key><string>0.0</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Virt Viewer Connection</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Owner</string>
+      <key>LSItemContentTypes</key>
+      <array><string>eu.amazing-discoveries.virt-viewer-connection</string></array>
+    </dict>
+  </array>
+  <key>UTExportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>eu.amazing-discoveries.virt-viewer-connection</string>
+      <key>UTTypeDescription</key><string>Virt Viewer Connection</string>
+      <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key><array><string>vv</string></array>
+        <key>public.mime-type</key><array><string>application/x-virt-viewer</string></array>
+      </dict>
+    </dict>
+  </array>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Remote Viewer uses the microphone when audio recording is enabled for a virtual machine.</string>

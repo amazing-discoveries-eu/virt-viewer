@@ -46,8 +46,8 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/RemoteViewer.icns"
 mv "$app/Contents/MacOS/RemoteViewer" "$app/Contents/MacOS/RemoteViewer-bin"
-cc -Wall -Wextra -Werror -o "$app/Contents/MacOS/RemoteViewer" \
-  "$root/packaging/macos/launcher.c"
+cc -Wall -Wextra -Werror -fobjc-arc -framework Cocoa \
+  -o "$app/Contents/MacOS/RemoteViewer" "$root/packaging/macos/launcher.m"
 python3 "$root/packaging/macos/deduplicate-libraries.py" "$app" "$HOMEBREW_PREFIX"
 python3 "$root/packaging/macos/install-gnutls.py" "$app" "$gnutls_library" "$HOMEBREW_PREFIX"
 while IFS= read -r -d '' binary; do
