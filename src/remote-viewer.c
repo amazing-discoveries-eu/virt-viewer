@@ -261,6 +261,8 @@ remote_viewer_new(void)
     return g_object_new(REMOTE_VIEWER_TYPE,
                         "application-id", "org.virt-manager.virt-viewer",
                         "flags", flags,
+                        /* GTK Quartz installs its document delegate when registering the session. */
+                        "register-session", (flags & G_APPLICATION_HANDLES_OPEN) != 0,
                         NULL);
 }
 
