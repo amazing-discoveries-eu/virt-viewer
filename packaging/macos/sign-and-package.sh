@@ -42,6 +42,19 @@ done
 codesign --force --timestamp --options runtime --sign "$APPLE_SIGNING_IDENTITY" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 
+profile='(version 1) (allow default) (deny file-read* (subpath "/opt/homebrew"))'
+sandbox-exec -p "$profile" /usr/bin/env -i HOME="$HOME" PATH=/usr/bin:/bin \
+  "$app/Contents/MacOS/RemoteViewer" --version
+for plugin in appsrc appsink h264parse avdec_h264 h265parse avdec_h265 \
+  jpegdec vp8dec vp9dec autoaudiosink autoaudiosrc osxaudiosink osxaudiosrc \
+  audioconvert audioresample; do
+  sandbox-exec -p "$profile" /usr/bin/env -i HOME="$HOME" PATH=/usr/bin:/bin \
+    GST_PLUGIN_SYSTEM_PATH_1_0="$app/Contents/Resources/opt/gstreamer/lib/gstreamer-1.0" \
+    GST_PLUGIN_PATH_1_0="" GST_PLUGIN_SCANNER_1_0="$app/Contents/MacOS/gst-plugin-scanner" \
+    GST_REGISTRY_1_0="$temp/signed-gst-registry.bin" \
+    "$app/Contents/MacOS/gst-inspect" "$plugin" >/dev/null
+done
+
 notarize() {
   local artifact="$1"
   local response="$temp/notary-response.json"
