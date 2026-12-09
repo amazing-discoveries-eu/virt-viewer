@@ -6,6 +6,8 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 
 app = pathlib.Path(sys.argv[1]).resolve()
 prefix = pathlib.Path(sys.argv[2]).resolve()
@@ -81,6 +83,41 @@ for formula in formulae:
 
 if packages:
     raise RuntimeError(f"Missing Homebrew package metadata: {sorted(packages)}")
+
+spdx = licenses / "spdx"
+spdx.mkdir()
+identifiers = set()
+for entry in sources:
+    for identifier in re.findall(r"[A-Za-z0-9][A-Za-z0-9.+-]*", entry["license"]):
+        if identifier not in ("AND", "OR", "WITH") and not identifier.startswith("LicenseRef-"):
+            identifiers.add(identifier)
+for identifier in sorted(identifiers):
+    url = f"https://raw.githubusercontent.com/spdx/license-list-data/main/text/{identifier}.txt"
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            (spdx / f"{identifier}.txt").write_bytes(response.read())
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        # Version suffixes such as "+" are not part of the SPDX text names.
+        if not identifier.endswith("+"):
+            raise RuntimeError(f"No SPDX license text for {identifier}") from error
+
+(licenses / "README.txt").write_text(
+    "Remote Viewer is licensed under the GNU General Public License, version 3 or\n"
+    "later (licenses/virt-viewer/COPYING). The bundled libraries are distributed\n"
+    "under their own licenses: see ThirdPartySources.json for each package's\n"
+    "license, source URL and checksum, licenses/<package> for the installed Homebrew\n"
+    "recipe and license files shipped by the package, and licenses/spdx for the\n"
+    "license texts.\n\n"
+    "The corresponding source code of Remote Viewer is available at\n"
+    "https://github.com/amazing-discoveries-eu/virt-viewer under the release tag.\n"
+    "For three years after a release, source code for any bundled GPL or LGPL\n"
+    "component can also be requested by opening an issue in that repository.\n\n"
+    "This software is based in part on the work of the Independent JPEG Group, and\n"
+    "contains portions copyright The FreeType Project (www.freetype.org).\n",
+    encoding="utf-8",
+)
 
 (resources / "ThirdPartySources.json").write_text(
     json.dumps(sources, indent=2, sort_keys=True) + "\n", encoding="utf-8"

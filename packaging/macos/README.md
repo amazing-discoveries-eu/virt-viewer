@@ -19,16 +19,6 @@ GitLab synchronization workflow. The release tag is `macos-v<version>`; an
 existing release is not overwritten. The version must contain two or three
 numeric components, as required by the app bundle metadata.
 
-The following GitHub Actions secrets must be available to this repository:
-
-* `APPLE_CERTIFICATE`: Base64-encoded Developer ID Application `.p12`.
-* `APPLE_CERTIFICATE_PASSWORD`: password for the `.p12`.
-* `APPLE_SIGNING_IDENTITY`: Developer ID Application signing identity.
-* `APPLE_API_KEY_ID`, `APPLE_API_PRIVATE_KEY`: App Store Connect team API key.
-  The private key can be PEM or Base64.
-
-Set `APPLE_ISSUER_ID` as an Actions variable (or secret). The API key must have
-permission to submit software for notarization.
 Each release also includes third-party source URLs and Homebrew formula
 references in `ThirdPartySources.json`. The app contains the corresponding
-installed formula recipes and available license files.
+installed formula recipes, available license files and the SPDX license texts.
