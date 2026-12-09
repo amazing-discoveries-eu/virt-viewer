@@ -190,6 +190,30 @@ remote_viewer_get_property(GObject *object, guint property_id,
     }
 }
 
+#ifdef __APPLE__
+static void
+remote_viewer_open(GApplication *application G_GNUC_UNUSED,
+                   GFile **files, gint n_files, const gchar *hint G_GNUC_UNUSED)
+{
+    const gchar *executable = g_getenv("REMOTE_VIEWER_EXECUTABLE");
+
+    /* Each connection has its own process. Keep existing sessions running. */
+    for (gint i = 0; i < n_files; i++) {
+        g_autofree gchar *path = g_file_get_path(files[i]);
+        g_autoptr(GError) error = NULL;
+        g_autoptr(GSubprocess) viewer = NULL;
+
+        if (path == NULL)
+            continue;
+
+        viewer = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, &error,
+                                  executable, "--", path, NULL);
+        if (viewer == NULL)
+            g_warning("Unable to start Remote Viewer: %s", error->message);
+    }
+}
+#endif
+
 static void
 remote_viewer_class_init (RemoteViewerClass *klass)
 {
@@ -201,6 +225,9 @@ remote_viewer_class_init (RemoteViewerClass *klass)
     object_class->dispose = remote_viewer_dispose;
 
     g_app_class->local_command_line = remote_viewer_local_command_line;
+#ifdef __APPLE__
+    g_app_class->open = remote_viewer_open;
+#endif
 
     app_class->start = remote_viewer_start;
     app_class->deactivated = remote_viewer_deactivated;
@@ -225,9 +252,15 @@ remote_viewer_init(RemoteViewer *self G_GNUC_UNUSED)
 RemoteViewer *
 remote_viewer_new(void)
 {
+    GApplicationFlags flags = G_APPLICATION_NON_UNIQUE;
+
+#ifdef __APPLE__
+    if (g_getenv("REMOTE_VIEWER_EXECUTABLE") != NULL)
+        flags |= G_APPLICATION_HANDLES_OPEN;
+#endif
     return g_object_new(REMOTE_VIEWER_TYPE,
                         "application-id", "org.virt-manager.virt-viewer",
-                        "flags", G_APPLICATION_NON_UNIQUE,
+                        "flags", flags,
                         NULL);
 }
 

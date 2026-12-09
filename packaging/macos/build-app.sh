@@ -35,6 +35,17 @@ python3 -c 'import bundler.main, sys; bundler.main.main(sys.argv[1:])' \
   "$root/packaging/macos/RemoteViewer.bundle"
 
 app="$output_dir/RemoteViewer.app"
+locale_dir="$app/Contents/Resources/share/locale"
+# The bundler copies Homebrew's shared locale directory, including catalogs
+# for programs that do not ship in this bundle.
+find "$locale_dir" -type f \( -name git.mo -o -name gtk40.mo -o -name gnupg2.mo \
+  -o -name wget.mo -o -name wget-gnulib.mo -o -name aria2.mo \) -delete
+for catalog in "$build_dir"/po/*/LC_MESSAGES/virt-viewer.mo; do
+  relative_path="${catalog#"$build_dir/po/"}"
+  mkdir -p "$locale_dir/${relative_path%/*}"
+  cp "$catalog" "$locale_dir/$relative_path"
+done
+
 iconset="$output_dir/RemoteViewer.iconset"
 mkdir "$iconset"
 for size in 16 32 128 256 512; do
@@ -55,6 +66,7 @@ python3 "$root/packaging/macos/install-ffmpeg.py" "$app" "$ffmpeg_directory/inst
   "$ffmpeg_directory/libgstlibav.dylib" "$HOMEBREW_PREFIX"
 python3 "$root/packaging/macos/prune-libraries.py" "$app"
 python3 "$root/packaging/macos/trim-icons.py" "$app"
+find "$app/Contents/Resources" -depth -type d -empty -delete
 while IFS= read -r -d '' binary; do
   codesign --force --sign - "$binary"
 done < <(find "$app/Contents/Resources" -type f \( -name '*.dylib' -o -name '*.so' \) -print0)

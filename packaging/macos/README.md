@@ -8,16 +8,16 @@ The bundled GnuTLS uses macOS's `/etc/ssl/cert.pem` trust bundle; it does not
 automatically include additional user-installed Keychain certificates.
 
 The app registers `.vv` files and the `application/x-virt-viewer` MIME type.
-After the app has been started once (or moved to `/Applications`), Finder and
-browsers that honor the MIME type, such as Safari, open Proxmox SPICE consoles
-automatically. Browsers that save the download without an extension need
-"Open With" once, or `open -a RemoteViewer --args /path/to/connection.vv`.
+Open a downloaded connection file from Finder or run
+`open -a RemoteViewer /path/to/connection.vv`. Each connection opens in its
+own process, including when a session is already running.
 
 Run the workflow manually to release the current `meson.build` project version.
 It also runs after a version change on `master`, including changes made by the
-GitLab synchronization workflow. The release tag is `macos-v<version>`; an
-existing release is not overwritten. The version must contain two or three
-numeric components, as required by the app bundle metadata.
+GitLab synchronization workflow. The release tag is `macos-v<version>`.
+Use the manual `replace_release` option to replace an existing release and
+its tag after the new DMG passes signing and notarization. The version must
+contain two or three numeric components for the app bundle metadata.
 
 The workflow builds a decoder-only, LGPL FFmpeg (H.264, VP8, VP9, MJPEG) from the
 Homebrew source version and removes libraries that are no longer referenced.

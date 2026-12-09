@@ -39,12 +39,7 @@ done < <(find "$app/Contents/Resources" -type f \( -name '*.dylib' -o -name '*.s
 for binary in "$app/Contents/MacOS/"*; do
   codesign --force --timestamp --options runtime --sign "$APPLE_SIGNING_IDENTITY" "$binary"
 done
-codesign --force --timestamp --options runtime --sign "$APPLE_SIGNING_IDENTITY" "$app"
-codesign --verify --deep --strict --verbose=2 "$app"
-
 profile='(version 1) (allow default) (deny file-read* (subpath "/opt/homebrew"))'
-sandbox-exec -p "$profile" /usr/bin/env -i HOME="$HOME" PATH=/usr/bin:/bin \
-  "$app/Contents/MacOS/RemoteViewer" --version
 for plugin in appsrc appsink h264parse avdec_h264 avdec_vp8 avdec_vp9 \
   jpegdec vp8dec vp9dec autoaudiosink autoaudiosrc osxaudiosink osxaudiosrc \
   audioconvert audioresample; do
@@ -54,6 +49,12 @@ for plugin in appsrc appsink h264parse avdec_h264 avdec_vp8 avdec_vp9 \
     GST_REGISTRY_1_0="$temp/signed-gst-registry.bin" \
     "$app/Contents/MacOS/gst-inspect" "$plugin" >/dev/null
 done
+
+rm "$app/Contents/MacOS/"{gdk-pixbuf-query,gtk-immodules-query,gst-inspect}
+codesign --force --timestamp --options runtime --sign "$APPLE_SIGNING_IDENTITY" "$app"
+codesign --verify --deep --strict --verbose=2 "$app"
+sandbox-exec -p "$profile" /usr/bin/env -i HOME="$HOME" PATH=/usr/bin:/bin \
+  "$app/Contents/MacOS/RemoteViewer" --version
 
 notarize() {
   local artifact="$1"

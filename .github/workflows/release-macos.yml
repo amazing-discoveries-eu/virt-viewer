@@ -2,6 +2,11 @@ name: Release macOS
 
 on:
   workflow_dispatch:
+    inputs:
+      replace_release:
+        description: Replace the release and tag after the new DMG passes signing and notarization
+        type: boolean
+        default: false
   push:
     branches: [master]
     paths: [meson.build]
@@ -37,6 +42,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           PREVIOUS_PUSH: ${{ github.event.before }}
           PREVIOUS_SYNC: ${{ github.event.workflow_run.head_sha }}
+          REPLACE_RELEASE: ${{ inputs.replace_release }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -65,6 +71,14 @@ jobs:
           tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
               --jq '.[].tag_name')"
           if printf '%s\n' "$tags" | grep -Fx "$tag" > /dev/null; then
+            if [[ "$EVENT" == workflow_dispatch && "$REPLACE_RELEASE" == true ]]; then
+              if [[ "$(gh release view "$tag" --json isImmutable --jq .isImmutable)" == true ]]; then
+                echo "Release $tag is immutable." >&2
+                exit 1
+              fi
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "Release $tag already exists."
             if [[ "$EVENT" == workflow_dispatch ]]; then
               exit 1
@@ -72,7 +86,8 @@ jobs:
             echo "build=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git rev-parse --verify "refs/tags/$tag" >/dev/null 2>&1; then
+          if [[ "$EVENT" != workflow_dispatch || "$REPLACE_RELEASE" != true ]] &&
+              git rev-parse --verify "refs/tags/$tag" >/dev/null 2>&1; then
             if [[ "$(git rev-list -n 1 "refs/tags/$tag")" != "$commit" ]]; then
               echo "Tag $tag already points to another commit." >&2
               exit 1
@@ -110,7 +125,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
-          brew install meson ninja pkg-config gtk+3 libxml2 gtk-vnc spice-gtk \
+          brew install meson ninja pkg-config gettext gtk+3 libxml2 gtk-vnc spice-gtk \
             adwaita-icon-theme glib-networking librsvg jq
           git clone https://github.com/GNOME/gtk-mac-bundler.git "$RUNNER_TEMP/gtk-mac-bundler"
           git -C "$RUNNER_TEMP/gtk-mac-bundler" checkout fbc6ffd1590cec6fef6e17ec19b6aa00ce01ca6d
@@ -142,10 +157,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
           COMMIT: ${{ needs.version.outputs.commit }}
+          REPLACE_RELEASE: ${{ inputs.replace_release }}
         run: |
           set -euo pipefail
-          gh release create "macos-v$VERSION" \
-            "$RUNNER_TEMP/RemoteViewer-$VERSION-arm64.dmg" \
-            "$RUNNER_TEMP/output/RemoteViewer.app/Contents/Resources/ThirdPartySources.json" \
+          tag="macos-v$VERSION"
+          dmg="$RUNNER_TEMP/RemoteViewer-$VERSION-arm64.dmg"
+          sources="$RUNNER_TEMP/output/RemoteViewer.app/Contents/Resources/ThirdPartySources.json"
+          test -s "$dmg"
+          test -s "$sources"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$REPLACE_RELEASE" == true ]]; then
+            tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')"
+            if printf '%s\n' "$tags" | grep -Fx "$tag" >/dev/null; then
+              gh release delete "$tag" --yes
+            fi
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag"
+            elif [[ "$?" != 2 ]]; then
+              exit 1
+            fi
+          fi
+          gh release create "$tag" "$dmg" "$sources" \
             --target "$COMMIT" --title "Remote Viewer $VERSION for macOS" \
             --notes "Signed and notarized macOS release for Apple Silicon."

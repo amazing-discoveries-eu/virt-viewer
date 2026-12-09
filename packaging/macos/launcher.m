@@ -29,19 +29,25 @@ start_viewer(const char *file)
 @interface LauncherDelegate : NSObject <NSApplicationDelegate>
 @end
 
-@implementation LauncherDelegate
+@implementation LauncherDelegate {
+    NSString *_connectionFile;
+}
+
+- (BOOL)application:(NSApplication *)application openFile:(NSString *)filename
+{
+    (void)application;
+    if (_connectionFile != nil)
+        return NO;
+
+    _connectionFile = [filename copy];
+    return YES;
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)notification
 {
     (void)notification;
-    // Finder delivers a document as an Apple Event shortly after launch.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 750 * NSEC_PER_MSEC),
-                   dispatch_get_main_queue(), ^{ start_viewer(NULL); });
-}
-
-- (void)application:(NSApplication *)application openFiles:(NSArray<NSString *> *)files
-{
-    (void)application;
-    start_viewer([files.firstObject fileSystemRepresentation]);
+    // AppKit delivers the launch document to openFile: before this callback.
+    start_viewer([_connectionFile fileSystemRepresentation]);
 }
 @end
 
@@ -62,6 +68,7 @@ main(int argc, char **argv)
     *slash = '\0';
 
     set_bundle_path("XDG_DATA_DIRS", resolved, "../Resources/share");
+    set_bundle_path("REMOTE_VIEWER_LOCALE_DIR", resolved, "../Resources/share/locale");
     set_bundle_path("GTK_DATA_PREFIX", resolved, "../Resources");
     set_bundle_path("GTK_EXE_PREFIX", resolved, "../Resources");
     set_bundle_path("GTK_PATH", resolved, "../Resources");
@@ -91,7 +98,7 @@ main(int argc, char **argv)
 
     @autoreleasepool {
         NSApplication *app = [NSApplication sharedApplication];
-        LauncherDelegate *delegate = [LauncherDelegate new];
+        __attribute__((objc_precise_lifetime)) LauncherDelegate *delegate = [LauncherDelegate new];
         app.delegate = delegate;
         [app run];
     }

@@ -310,6 +310,9 @@ void virt_viewer_util_init(const char *appname)
     g_free(base_path);
     g_free(utf8_locale_dir);
     g_free(locale_dir);
+#elif defined(__APPLE__)
+    const gchar *locale_dir = g_getenv("REMOTE_VIEWER_LOCALE_DIR");
+    bindtextdomain(GETTEXT_PACKAGE, locale_dir ? locale_dir : LOCALE_DIR);
 #else
     bindtextdomain(GETTEXT_PACKAGE, LOCALE_DIR);
 #endif
