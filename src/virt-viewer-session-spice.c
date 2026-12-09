@@ -41,6 +41,10 @@
 #define WITH_QMP_PORT 1
 #endif
 
+#if defined(__APPLE__) && defined(GDK_WINDOWING_QUARTZ)
+#include "virt-viewer-macos-clipboard.h"
+#endif
+
 struct _VirtViewerSessionSpice {
     VirtViewerSession parent;
     GtkWindow *main_window;
@@ -56,6 +60,10 @@ struct _VirtViewerSessionSpice {
     gboolean did_auto_conf;
     VirtViewerFileTransferDialog *file_transfer_dialog;
     GError *disconnect_error;
+#if defined(__APPLE__) && defined(GDK_WINDOWING_QUARTZ)
+    guint clipboard_timer;
+    gint64 clipboard_change;
+#endif
 #ifdef WITH_QMP_PORT
     SpiceQmpPort *qmp;
 #endif
@@ -147,11 +155,25 @@ virt_viewer_session_spice_set_property(GObject *object, guint property_id,
     }
 }
 
+#if defined(__APPLE__) && defined(GDK_WINDOWING_QUARTZ)
+static void
+stop_macos_clipboard(VirtViewerSessionSpice *self)
+{
+    if (self->clipboard_timer != 0) {
+        g_source_remove(self->clipboard_timer);
+        self->clipboard_timer = 0;
+    }
+}
+#endif
+
 static void
 virt_viewer_session_spice_dispose(GObject *obj)
 {
     VirtViewerSessionSpice *self = VIRT_VIEWER_SESSION_SPICE(obj);
 
+#if defined(__APPLE__) && defined(GDK_WINDOWING_QUARTZ)
+    stop_macos_clipboard(self);
+#endif
     if (self->session) {
         spice_session_disconnect(self->session);
         g_object_unref(self->session);
@@ -477,6 +499,9 @@ virt_viewer_session_spice_close(VirtViewerSession *session)
 
     g_return_if_fail(self != NULL);
 
+#if defined(__APPLE__) && defined(GDK_WINDOWING_QUARTZ)
+    stop_macos_clipboard(self);
+#endif
     g_object_add_weak_pointer(G_OBJECT(self), (gpointer*)&self);
 
 #ifdef WITH_QMP_PORT
@@ -872,8 +897,25 @@ virt_viewer_session_spice_usb_device_selection(VirtViewerSession *session,
     gtk_widget_destroy(dialog);
 }
 
+#if defined(__APPLE__) && defined(GDK_WINDOWING_QUARTZ)
+static gboolean
+check_macos_clipboard(gpointer data)
+{
+    VirtViewerSessionSpice *self = VIRT_VIEWER_SESSION_SPICE(data);
+    gboolean enabled;
+
+    g_object_get(self->gtk_session, "auto-clipboard", &enabled, NULL);
+    if (enabled)
+        virt_viewer_macos_clipboard_sync(&self->clipboard_change);
+    else
+        self->clipboard_change = -1;
+
+    return G_SOURCE_CONTINUE;
+}
+#endif
+
 static void
-agent_connected_changed(SpiceChannel *cmain G_GNUC_UNUSED,
+agent_connected_changed(SpiceChannel *cmain,
                         GParamSpec *pspec G_GNUC_UNUSED,
                         VirtViewerSessionSpice *self)
 {
@@ -883,6 +925,15 @@ agent_connected_changed(SpiceChannel *cmain G_GNUC_UNUSED,
     g_signal_emit_by_name(self, "session-display-updated");
 
     g_object_get(cmain, "agent-connected", &agent_connected, NULL);
+#if defined(__APPLE__) && defined(GDK_WINDOWING_QUARTZ)
+    if (cmain == SPICE_CHANNEL(self->main_channel)) {
+        stop_macos_clipboard(self);
+        if (agent_connected) {
+            self->clipboard_change = -1;
+            self->clipboard_timer = g_timeout_add(100, check_macos_clipboard, self);
+        }
+    }
+#endif
     if (agent_connected) {
         /* this will force update displays geometry when the agent has connected
          * after the application (eg: rebooting the guest) */
@@ -1395,8 +1446,12 @@ virt_viewer_session_spice_channel_destroyed(G_GNUC_UNUSED SpiceSession *s,
 
     if (SPICE_IS_MAIN_CHANNEL(channel)) {
         g_debug("zap main channel");
-        if (channel == SPICE_CHANNEL(self->main_channel))
+        if (channel == SPICE_CHANNEL(self->main_channel)) {
+#if defined(__APPLE__) && defined(GDK_WINDOWING_QUARTZ)
+            stop_macos_clipboard(self);
+#endif
             self->main_channel = NULL;
+        }
     }
 
     if (SPICE_IS_DISPLAY_CHANNEL(channel)) {

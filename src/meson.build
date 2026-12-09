@@ -94,6 +94,12 @@ common_deps = [
   vte_dep,
 ]
 
+if host_machine.system() == 'darwin' and spice_gtk_dep.found()
+  add_languages('objc', native: false)
+  common_sources += ['virt-viewer-macos-clipboard.m']
+  common_deps += [dependency('appleframeworks', modules: 'AppKit')]
+endif
+
 
 common_lib = static_library(
   'virt-viewer-common',
