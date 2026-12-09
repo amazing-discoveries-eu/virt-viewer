@@ -7,6 +7,7 @@ output_dir="${2:?output directory required}"
 bundler_dir="${3:?gtk-mac-bundler directory required}"
 version="${4:?version required}"
 gnutls_library="${5:?custom GnuTLS library required}"
+ffmpeg_libraries="${6:?custom FFmpeg library directory required}"
 
 meson setup "$build_dir" "$root" \
   -Dgit_werror=disabled -Dvnc=enabled -Dspice=enabled \
@@ -50,6 +51,9 @@ cc -Wall -Wextra -Werror -fobjc-arc -framework Cocoa \
   -o "$app/Contents/MacOS/RemoteViewer" "$root/packaging/macos/launcher.m"
 python3 "$root/packaging/macos/deduplicate-libraries.py" "$app" "$HOMEBREW_PREFIX"
 python3 "$root/packaging/macos/install-gnutls.py" "$app" "$gnutls_library" "$HOMEBREW_PREFIX"
+python3 "$root/packaging/macos/install-ffmpeg.py" "$app" "$ffmpeg_libraries"
+python3 "$root/packaging/macos/prune-libraries.py" "$app"
+python3 "$root/packaging/macos/trim-icons.py" "$app"
 while IFS= read -r -d '' binary; do
   codesign --force --sign - "$binary"
 done < <(find "$app/Contents/Resources" -type f \( -name '*.dylib' -o -name '*.so' \) -print0)
@@ -66,10 +70,11 @@ export GST_PLUGIN_SYSTEM_PATH_1_0="$app/Contents/Resources/opt/gstreamer/lib/gst
 export GST_PLUGIN_PATH_1_0=""
 export GST_PLUGIN_SCANNER_1_0="$app/Contents/MacOS/gst-plugin-scanner"
 export GST_REGISTRY_1_0="$build_dir/gst-registry.bin"
-for plugin in appsrc appsink h264parse avdec_h264 h265parse avdec_h265 \
+for plugin in appsrc appsink h264parse avdec_h264 avdec_vp8 avdec_vp9 \
   jpegdec vp8dec vp9dec autoaudiosink autoaudiosrc osxaudiosink osxaudiosrc \
   audioconvert audioresample; do
   "$app/Contents/MacOS/gst-inspect" "$plugin" >/dev/null
 done
 env -i HOME="$HOME" PATH=/usr/bin:/bin "$app/Contents/MacOS/RemoteViewer" --version
 rm "$app/Contents/MacOS/tls-check"
+du -sk "$app" "$app/Contents/Resources/"* | sort -rn | head -n 15 || true

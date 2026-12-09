@@ -76,7 +76,7 @@ for formula in formulae:
         sources.append({
             "name": name,
             "installed_version": version,
-            "license": formula["license"],
+            "license": "LGPL-2.1-or-later" if name == "ffmpeg" else formula["license"],
             "source": source,
             "installed_recipe": f"licenses/{name}/{version}.rb",
         })

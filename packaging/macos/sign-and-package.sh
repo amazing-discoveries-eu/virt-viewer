@@ -45,7 +45,7 @@ codesign --verify --deep --strict --verbose=2 "$app"
 profile='(version 1) (allow default) (deny file-read* (subpath "/opt/homebrew"))'
 sandbox-exec -p "$profile" /usr/bin/env -i HOME="$HOME" PATH=/usr/bin:/bin \
   "$app/Contents/MacOS/RemoteViewer" --version
-for plugin in appsrc appsink h264parse avdec_h264 h265parse avdec_h265 \
+for plugin in appsrc appsink h264parse avdec_h264 avdec_vp8 avdec_vp9 \
   jpegdec vp8dec vp9dec autoaudiosink autoaudiosrc osxaudiosink osxaudiosrc \
   audioconvert audioresample; do
   sandbox-exec -p "$profile" /usr/bin/env -i HOME="$HOME" PATH=/usr/bin:/bin \

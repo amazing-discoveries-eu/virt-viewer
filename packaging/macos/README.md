@@ -19,6 +19,8 @@ GitLab synchronization workflow. The release tag is `macos-v<version>`; an
 existing release is not overwritten. The version must contain two or three
 numeric components, as required by the app bundle metadata.
 
+The workflow builds a decoder-only, LGPL FFmpeg (H.264, VP8, VP9, MJPEG) from the
+Homebrew source version and removes libraries that are no longer referenced.
 Each release also includes third-party source URLs and Homebrew formula
 references in `ThirdPartySources.json`. The app contains the corresponding
 installed formula recipes, available license files and the SPDX license texts.

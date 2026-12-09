@@ -116,12 +116,15 @@ jobs:
           git -C "$RUNNER_TEMP/gtk-mac-bundler" checkout fbc6ffd1590cec6fef6e17ec19b6aa00ce01ca6d
       - name: Build GnuTLS for macOS system trust
         run: bash packaging/macos/build-gnutls.sh "$RUNNER_TEMP/gnutls"
+      - name: Build a decoder-only FFmpeg
+        run: bash packaging/macos/build-ffmpeg.sh "$RUNNER_TEMP/ffmpeg"
       - name: Build the app
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           bash packaging/macos/build-app.sh "$RUNNER_TEMP/build" "$RUNNER_TEMP/output" \
-            "$RUNNER_TEMP/gtk-mac-bundler" "$VERSION" "$RUNNER_TEMP/gnutls/install/lib/libgnutls.30.dylib"
+            "$RUNNER_TEMP/gtk-mac-bundler" "$VERSION" "$RUNNER_TEMP/gnutls/install/lib/libgnutls.30.dylib" \
+            "$RUNNER_TEMP/ffmpeg/install/lib"
           python3 packaging/macos/third-party.py "$RUNNER_TEMP/output/RemoteViewer.app" \
             "$(brew --prefix)" "$GITHUB_WORKSPACE"
       - name: Sign, notarize and package
