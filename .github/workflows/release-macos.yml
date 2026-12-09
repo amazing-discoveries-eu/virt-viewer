@@ -16,6 +16,7 @@ on:
     branches: [master]
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
@@ -29,19 +30,27 @@ jobs:
     outputs:
       build: ${{ steps.version.outputs.build }}
       version: ${{ steps.version.outputs.version }}
+      release_version: ${{ steps.version.outputs.release_version }}
       commit: ${{ steps.version.outputs.commit }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: master
           fetch-depth: 0
+      - name: Read the synchronized commit range
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v8
+        with:
+          name: upstream-sync-${{ github.event.workflow_run.run_attempt }}
+          path: ${{ runner.temp }}/upstream-sync
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
       - id: version
-        name: Detect a new project version
+        name: Select a commit and macOS release version
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
           PREVIOUS_PUSH: ${{ github.event.before }}
-          PREVIOUS_SYNC: ${{ github.event.workflow_run.head_sha }}
           REPLACE_RELEASE: ${{ inputs.replace_release }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -49,50 +58,50 @@ jobs:
           read_version() {
             python3 -c 'import re,sys; m=re.search(r"(?m)^\s*version:\s*'\''([0-9]+(?:\.[0-9]+){1,2})'\''\s*,",sys.stdin.read()); sys.exit("Invalid or missing Meson version") if m is None else print(m.group(1))'
           }
-          version="$(read_version < meson.build)"
-          commit="$(git rev-parse HEAD)"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-
-          if [[ "$EVENT" != workflow_dispatch ]]; then
-            previous="$PREVIOUS_PUSH"
-            if [[ "$EVENT" == workflow_run ]]; then
-              previous="$PREVIOUS_SYNC"
+          commit="$GITHUB_SHA"
+          if [[ "$EVENT" == workflow_run ]]; then
+            mapfile -t sync < "$RUNNER_TEMP/upstream-sync/upstream-sync.txt"
+            previous="${sync[0]}"
+            commit="${sync[1]}"
+            [[ "$previous" =~ ^[0-9a-f]{40}$ && "$commit" =~ ^[0-9a-f]{40}$ ]]
+            git merge-base --is-ancestor "$previous" "$commit"
+            git merge-base --is-ancestor "$commit" HEAD
+            if [[ "$(git rev-parse "$previous^{tree}")" == "$(git rev-parse "$commit^{tree}")" ]]; then
+              echo "Upstream sync did not change tracked files."
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
-            old_version="$(git show "$previous:meson.build" | read_version)"
-            if [[ "$old_version" == "$version" ]]; then
+          fi
+          version="$(git show "$commit:meson.build" | read_version)"
+          if [[ "$EVENT" == push && ! "$PREVIOUS_PUSH" =~ ^0+$ ]]; then
+            if [[ "$(git show "$PREVIOUS_PUSH:meson.build" | read_version)" == "$version" ]]; then
               echo "Version has not changed."
               echo "build=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
           fi
 
-          tag="macos-v$version"
-          tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-              --jq '.[].tag_name')"
-          if printf '%s\n' "$tags" | grep -Fx "$tag" > /dev/null; then
-            if [[ "$EVENT" == workflow_dispatch && "$REPLACE_RELEASE" == true ]]; then
-              if [[ "$(gh release view "$tag" --json isImmutable --jq .isImmutable)" == true ]]; then
-                echo "Release $tag is immutable." >&2
-                exit 1
+          release_version="$version"
+          if [[ "$REPLACE_RELEASE" != true ]]; then
+            releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                --jq '.[] | select(.draft == false) | .tag_name')"
+            prefix="macos-v$version"
+            revision=0
+            for tag in $(git tag --list "$prefix" "$prefix-*"); do
+              suffix="${tag#"$prefix"-}"
+              if [[ "$tag" != "$prefix" && "$suffix" =~ ^[1-9][0-9]*$ ]]; then
+                if (( suffix > revision )); then revision="$suffix"; fi
               fi
-              echo "build=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "Release $tag already exists."
-            if [[ "$EVENT" == workflow_dispatch ]]; then
-              exit 1
-            fi
-            echo "build=false" >> "$GITHUB_OUTPUT"
-            exit 0
+              if [[ "$(git rev-list -n 1 "$tag")" == "$commit" ]] &&
+                 printf '%s\n' "$releases" | grep -Fxq "$tag"; then
+                echo "Commit $commit is already published as $tag."
+                echo "build=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done
+            release_version="$version-$((revision + 1))"
           fi
-          if [[ "$EVENT" != workflow_dispatch || "$REPLACE_RELEASE" != true ]] &&
-              git rev-parse --verify "refs/tags/$tag" >/dev/null 2>&1; then
-            if [[ "$(git rev-list -n 1 "refs/tags/$tag")" != "$commit" ]]; then
-              echo "Tag $tag already points to another commit." >&2
-              exit 1
-            fi
-          fi
+          printf '%s\n' "version=$version" "release_version=$release_version" "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "build=true" >> "$GITHUB_OUTPUT"
       - name: Check signing secrets
         if: steps.version.outputs.build == 'true'
@@ -139,7 +148,7 @@ jobs:
         run: |
           bash packaging/macos/build-app.sh "$RUNNER_TEMP/build" "$RUNNER_TEMP/output" \
             "$RUNNER_TEMP/gtk-mac-bundler" "$VERSION" "$RUNNER_TEMP/gnutls/install/lib/libgnutls.30.dylib" \
-            "$RUNNER_TEMP/ffmpeg"
+            "$RUNNER_TEMP/ffmpeg" "$((1000 + GITHUB_RUN_NUMBER))"
           python3 packaging/macos/third-party.py "$RUNNER_TEMP/output/RemoteViewer.app" \
             "$(brew --prefix)" "$GITHUB_WORKSPACE"
       - name: Sign, notarize and package
@@ -150,14 +159,14 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
           APPLE_ISSUER_ID: ${{ vars.APPLE_ISSUER_ID || secrets.APPLE_ISSUER_ID }}
-          VERSION: ${{ needs.version.outputs.version }}
-        run: bash packaging/macos/sign-and-package.sh "$RUNNER_TEMP/output/RemoteViewer.app" "$VERSION"
+          RELEASE_VERSION: ${{ needs.version.outputs.release_version }}
+        run: bash packaging/macos/sign-and-package.sh "$RUNNER_TEMP/output/RemoteViewer.app" "$RELEASE_VERSION"
       - name: Archive notarized release assets
         uses: actions/upload-artifact@v7
         with:
-          name: macos-release-${{ needs.version.outputs.version }}-${{ needs.version.outputs.commit }}
+          name: macos-release-${{ needs.version.outputs.release_version }}-${{ needs.version.outputs.commit }}-attempt-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}/RemoteViewer-${{ needs.version.outputs.version }}-arm64.dmg
+            ${{ runner.temp }}/RemoteViewer-${{ needs.version.outputs.release_version }}-arm64.dmg
             ${{ runner.temp }}/output/RemoteViewer.app/Contents/Resources/ThirdPartySources.json
           if-no-files-found: error
           compression-level: 0
@@ -165,15 +174,15 @@ jobs:
         if: inputs.replace_release != true
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.version.outputs.version }}
+          RELEASE_VERSION: ${{ needs.version.outputs.release_version }}
           COMMIT: ${{ needs.version.outputs.commit }}
         run: |
           set -euo pipefail
-          tag="macos-v$VERSION"
-          dmg="$RUNNER_TEMP/RemoteViewer-$VERSION-arm64.dmg"
+          tag="macos-v$RELEASE_VERSION"
+          dmg="$RUNNER_TEMP/RemoteViewer-$RELEASE_VERSION-arm64.dmg"
           sources="$RUNNER_TEMP/output/RemoteViewer.app/Contents/Resources/ThirdPartySources.json"
           test -s "$dmg"
           test -s "$sources"
           gh release create "$tag" "$dmg" "$sources" \
-            --target "$COMMIT" --title "Remote Viewer $VERSION for macOS" \
+            --target "$COMMIT" --title "Remote Viewer $RELEASE_VERSION for macOS" \
             --notes "Signed and notarized macOS release for Apple Silicon."

@@ -33,6 +33,7 @@ jobs:
             '+refs/tags/*:refs/upstream-tags/*' \
             '^refs/tags/macos-v*'
 
+          before="$(git rev-parse HEAD)"
           git merge --no-edit upstream/master
           git push origin HEAD:refs/heads/master
 
@@ -42,3 +43,10 @@ jobs:
             fi
           done < <(git for-each-ref --format='%(refname:strip=3)' refs/remotes/upstream/)
           git push origin 'refs/upstream-tags/*:refs/tags/*'
+          printf '%s\n%s\n' "$before" "$(git rev-parse HEAD)" > "$RUNNER_TEMP/upstream-sync.txt"
+      - name: Record the synchronized commits
+        uses: actions/upload-artifact@v7
+        with:
+          name: upstream-sync-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/upstream-sync.txt
+          if-no-files-found: error

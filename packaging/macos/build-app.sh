@@ -8,6 +8,7 @@ bundler_dir="${3:?gtk-mac-bundler directory required}"
 version="${4:?version required}"
 gnutls_library="${5:?custom GnuTLS library required}"
 ffmpeg_directory="${6:?custom FFmpeg build directory required}"
+build_number="${7:-$version}"
 
 meson setup "$build_dir" "$root" \
   -Dgit_werror=disabled -Dvnc=enabled -Dspice=enabled \
@@ -19,7 +20,7 @@ output_dir="$(cd "$output_dir" && pwd)"
 build_dir="$(cd "$build_dir" && pwd)"
 cp "$root/packaging/macos/Info.plist" "$output_dir/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$output_dir/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $version" "$output_dir/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$output_dir/Info.plist"
 
 export HOMEBREW_PREFIX
 HOMEBREW_PREFIX="$(brew --prefix)"
