@@ -1,0 +1,40 @@
+name: Sync from GitLab
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+      - name: Fetch and sync upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://gitlab.com/virt-viewer/virt-viewer.git
+          git fetch upstream --tags
+
+          git merge --no-edit upstream/master
+          git push origin HEAD:refs/heads/master
+
+          while IFS= read -r branch; do
+            if [[ "$branch" != master && "$branch" != HEAD ]]; then
+              git push origin "refs/remotes/upstream/$branch:refs/heads/$branch"
+            fi
+          done < <(git for-each-ref --format='%(refname:strip=3)' refs/remotes/upstream/)
+          git push origin --tags
