@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<app-bundle>
+  <meta>
+    <prefix name="default">${env:HOMEBREW_PREFIX}</prefix>
+    <destination overwrite="yes">${env:BUNDLE_OUTPUT}</destination>
+    <run-install-name-tool/>
+    <gtk>gtk+-3.0</gtk>
+  </meta>
+  <plist>${env:BUNDLE_PLIST}</plist>
+  <main-binary dest="${bundle}/Contents/MacOS/RemoteViewer">${env:VIEWER_BINARY}</main-binary>
+  <binary>${prefix}/lib/gtk-3.0/3.0.0/immodules/*.so</binary>
+  <binary>${prefix}/lib/gtk-3.0/3.0.0/printbackends/*.so</binary>
+  <binary>${prefix}/lib/gdk-pixbuf-2.0/2.10.0/loaders/*.so</binary>
+  <binary>${prefix}/lib/gio/modules/*.so</binary>
+  <binary dest="${bundle}/Contents/MacOS/gtk-immodules-query">${prefix}/bin/gtk-query-immodules-3.0</binary>
+  <binary dest="${bundle}/Contents/MacOS/gdk-pixbuf-query">${prefix}/bin/gdk-pixbuf-query-loaders</binary>
+  <binary dest="${bundle}/Contents/MacOS/gst-inspect">${prefix}/bin/gst-inspect-1.0</binary>
+  <binary dest="${bundle}/Contents/MacOS/tls-check">${env:TLS_CHECK_BINARY}</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstapp.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstaudioconvert.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstaudioresample.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstautodetect.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstcoreelements.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstjpeg.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstlibav.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstosxaudio.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstplayback.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgsttypefindfunctions.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstvideoconvertscale.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstvideoparsersbad.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstvolume.dylib</binary>
+  <binary>${prefix}/opt/gstreamer/lib/gstreamer-1.0/libgstvpx.dylib</binary>
+  <binary dest="${bundle}/Contents/MacOS/gst-plugin-scanner">${prefix}/opt/gstreamer/libexec/gstreamer-1.0/gst-plugin-scanner</binary>
+  <data>${prefix}/share/icons/Adwaita</data>
+  <data>${prefix}/share/icons/hicolor</data>
+  <data>${prefix}/share/glib-2.0/schemas</data>
+  <data>${prefix}/share/locale</data>
+  <data dest="${bundle}/Contents/Resources/fonts.conf">${project}/fonts.conf</data>
+</app-bundle>
