@@ -15,9 +15,10 @@ own process, including when a session is already running.
 Run the workflow manually to release the current `meson.build` project version.
 It also runs after a version change on `master`, including changes made by the
 GitLab synchronization workflow. The release tag is `macos-v<version>`.
-Use the manual `replace_release` option to replace an existing release and
-its tag after the new DMG passes signing and notarization. The version must
-contain two or three numeric components for the app bundle metadata.
+Use the manual `replace_release` option to build and archive the signed,
+notarized replacement assets in GitHub Actions. This leaves the current release
+and tag available while a maintainer prepares the replacement for publication.
+The version must contain two or three numeric components for the app bundle metadata.
 
 The workflow builds a decoder-only, LGPL FFmpeg (H.264, VP8, VP9, MJPEG) from the
 Homebrew source version and removes libraries that are no longer referenced.

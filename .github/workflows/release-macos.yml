@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       replace_release:
-        description: Replace the release and tag after the new DMG passes signing and notarization
+        description: Prepare signed replacement assets for manual publication
         type: boolean
         default: false
   push:
@@ -152,12 +152,21 @@ jobs:
           APPLE_ISSUER_ID: ${{ vars.APPLE_ISSUER_ID || secrets.APPLE_ISSUER_ID }}
           VERSION: ${{ needs.version.outputs.version }}
         run: bash packaging/macos/sign-and-package.sh "$RUNNER_TEMP/output/RemoteViewer.app" "$VERSION"
+      - name: Archive notarized release assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-release-${{ needs.version.outputs.version }}-${{ needs.version.outputs.commit }}
+          path: |
+            ${{ runner.temp }}/RemoteViewer-${{ needs.version.outputs.version }}-arm64.dmg
+            ${{ runner.temp }}/output/RemoteViewer.app/Contents/Resources/ThirdPartySources.json
+          if-no-files-found: error
+          compression-level: 0
       - name: Publish release
+        if: inputs.replace_release != true
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
           COMMIT: ${{ needs.version.outputs.commit }}
-          REPLACE_RELEASE: ${{ inputs.replace_release }}
         run: |
           set -euo pipefail
           tag="macos-v$VERSION"
@@ -165,17 +174,6 @@ jobs:
           sources="$RUNNER_TEMP/output/RemoteViewer.app/Contents/Resources/ThirdPartySources.json"
           test -s "$dmg"
           test -s "$sources"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$REPLACE_RELEASE" == true ]]; then
-            tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')"
-            if printf '%s\n' "$tags" | grep -Fx "$tag" >/dev/null; then
-              gh release delete "$tag" --yes
-            fi
-            if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
-              gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag"
-            elif [[ "$?" != 2 ]]; then
-              exit 1
-            fi
-          fi
           gh release create "$tag" "$dmg" "$sources" \
             --target "$COMMIT" --title "Remote Viewer $VERSION for macOS" \
             --notes "Signed and notarized macOS release for Apple Silicon."
