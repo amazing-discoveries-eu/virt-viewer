@@ -7,6 +7,8 @@ import sys
 
 app = pathlib.Path(sys.argv[1]).resolve()
 custom_lib = pathlib.Path(sys.argv[2]).resolve()
+plugin = pathlib.Path(sys.argv[3]).resolve(strict=True)
+prefix = pathlib.Path(sys.argv[4]).resolve()
 resources = app / "Contents" / "Resources"
 soname = re.compile(r"^lib[a-z]+\.\d+\.dylib$")
 custom = {p.name: p.resolve(strict=True) for p in custom_lib.iterdir() if soname.match(p.name)}
@@ -51,3 +53,26 @@ for name, paths in bundled.items():
                 raise RuntimeError(f"Unexpected FFmpeg dependency: {dependency}")
             args.extend(["-change", dependency, bundle_name(locations[dependency_name])])
         subprocess.run(args + [str(target)], check=True)
+
+target = (resources / "opt/gstreamer/lib/gstreamer-1.0/libgstlibav.dylib").resolve(strict=True)
+if not target.is_relative_to(resources):
+    raise RuntimeError("Bundled libav plugin resolves outside the application")
+shutil.copy2(plugin, target)
+target.chmod(target.stat().st_mode | 0o200)
+args = ["install_name_tool", "-id", bundle_name(target)]
+output = subprocess.run(
+    ["otool", "-L", str(target)], check=True, capture_output=True, text=True
+).stdout.splitlines()
+for line in output[2:]:
+    dependency = line.strip().split(" (compatibility", 1)[0]
+    if dependency.startswith(("/usr/lib/", "/System/Library/")):
+        continue
+    path = pathlib.Path(dependency)
+    if path.name in locations:
+        replacement = bundle_name(locations[path.name])
+    elif path.is_relative_to(prefix) and (resources / path.relative_to(prefix)).exists():
+        replacement = bundle_name(resources / path.relative_to(prefix))
+    else:
+        raise RuntimeError(f"Unexpected libav plugin dependency: {dependency}")
+    args.extend(["-change", dependency, replacement])
+subprocess.run(args + [str(target)], check=True)

@@ -7,7 +7,7 @@ output_dir="${2:?output directory required}"
 bundler_dir="${3:?gtk-mac-bundler directory required}"
 version="${4:?version required}"
 gnutls_library="${5:?custom GnuTLS library required}"
-ffmpeg_libraries="${6:?custom FFmpeg library directory required}"
+ffmpeg_directory="${6:?custom FFmpeg build directory required}"
 
 meson setup "$build_dir" "$root" \
   -Dgit_werror=disabled -Dvnc=enabled -Dspice=enabled \
@@ -51,7 +51,8 @@ cc -Wall -Wextra -Werror -fobjc-arc -framework Cocoa \
   -o "$app/Contents/MacOS/RemoteViewer" "$root/packaging/macos/launcher.m"
 python3 "$root/packaging/macos/deduplicate-libraries.py" "$app" "$HOMEBREW_PREFIX"
 python3 "$root/packaging/macos/install-gnutls.py" "$app" "$gnutls_library" "$HOMEBREW_PREFIX"
-python3 "$root/packaging/macos/install-ffmpeg.py" "$app" "$ffmpeg_libraries"
+python3 "$root/packaging/macos/install-ffmpeg.py" "$app" "$ffmpeg_directory/install/lib" \
+  "$ffmpeg_directory/libgstlibav.dylib" "$HOMEBREW_PREFIX"
 python3 "$root/packaging/macos/prune-libraries.py" "$app"
 python3 "$root/packaging/macos/trim-icons.py" "$app"
 while IFS= read -r -d '' binary; do
